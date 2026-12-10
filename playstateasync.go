@@ -10,11 +10,11 @@ import (
 
 const (
 	MAX_WORKERS             = 100
-	MAX_CONSUMER_QUEUE_SIZE = 1000000
-	MAX_PRODUCER_QUEUE_SIZE = 1000000
+	MAX_CONSUMER_QUEUE_SIZE = 10000000
+	MAX_PRODUCER_QUEUE_SIZE = 10000000
 	MAX_FINAL_QUEUE_SIZE    = MAX_WORKERS + 1
-	MAX_TIME_TO_WAIT        = 5 * time.Second
-	MAX_LEVEL               = 4
+	MAX_TIME_TO_WAIT        = 1 * 60 * time.Second
+	MAX_LEVEL               = 3
 )
 
 type WorkItem struct {

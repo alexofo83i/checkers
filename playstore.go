@@ -113,7 +113,7 @@ type PlayStore struct {
 	cache *lruCache
 }
 
-const playStoreCapacity = 1000000 // max entries kept in memory
+const playStoreCapacity = 10000000 // max entries kept in memory
 
 var playStore = new(PlayStore).init()
 

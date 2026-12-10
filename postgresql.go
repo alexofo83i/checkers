@@ -21,13 +21,13 @@ var (
 	dbPort     = 5432
 	dbUser     = "postgres"
 	dbPassword = "postgres"
-	dbName     = "checkers"
+	dbName     = "postgres"
 	dbSSLMode  = "disable"       // disable | require | verify-full | ...
 	dbTimeout  = 5 * time.Second // таймаут на подключение/запросы в пуле
 
 	// Настройки пула
-	dbPoolMaxConns          int32 = 10
-	dbPoolMinConns          int32 = 0
+	dbPoolMaxConns          int32 = 100 + 10
+	dbPoolMinConns          int32 = 0 + 10
 	dbPoolMaxConnLifetime         = time.Hour
 	dbPoolMaxConnIdleTime         = 30 * time.Minute
 	dbPoolHealthCheckPeriod       = time.Minute
@@ -49,7 +49,11 @@ func buildDSN() string {
 // Должна быть вызвана один раз при старте приложения.
 // Повторный вызов при уже инициализированном пуле — no-op.
 func InitDB() error {
+
+	log.Printf("postgres: pool is getting to be initialized ")
+
 	if pool != nil {
+		log.Printf("postgres: pool is not nil ")
 		return nil
 	}
 
@@ -200,7 +204,12 @@ func getStatesByParent(state *PlayState, whodo byte) []*PlayState {
 // и все старые связи этого родителя. Всё — в одной транзакции, без MERGE.
 // whodo — whodo дочерних состояний.
 func putStatesByParent(state *PlayState, whodo byte, states []*PlayState) {
-	if state == nil || pool == nil {
+	log.Printf("putStatesByParent: begin")
+	if state == nil {
+		log.Printf("putStatesByParent: state is nill")
+		return
+	} else if pool == nil {
+		log.Printf("putStatesByParent: pool is nill")
 		return
 	}
 
@@ -302,4 +311,5 @@ func putStatesByParent(state *PlayState, whodo byte, states []*PlayState) {
 		return
 	}
 	committed = true
+	log.Printf("putStatesByParent: end")
 }
