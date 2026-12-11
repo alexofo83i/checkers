@@ -60,6 +60,7 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 			var costBest int = 0
 			var playStateBest *PlayState
 			timerProducers := time.NewTimer(AppConfig.MaxTimeToWaitDuration())
+
 			defer timerProducers.Stop()
 
 			// Целевой игрок – тот, чей ход наступает после хода текущего (playStateInit.whodo)

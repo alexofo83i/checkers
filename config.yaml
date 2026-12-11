@@ -5,7 +5,9 @@
 
 server:
   # Адрес и порт HTTP-сервера
-  listen_addr: ":8080"
+  listen_addr: "8080"
+  # Адрес и порт PPROF-профайлера
+  pprof_addr: "8081"
   # Каталог со статикой (отдаётся по /static/)
   static_dir: "./static"
 
@@ -13,11 +15,11 @@ engine:
   # Количество рабочих горутин (воркеров) движка
   max_workers: 100
   # Максимальный размер очереди потребителей (буферизованный канал)
-  max_consumer_queue_size: 10000000
+  max_consumer_queue_size: 1000000
   # Максимальный размер очереди производителей (буферизованный канал)
-  max_producer_queue_size: 10000000
+  max_producer_queue_size: 1000000
   # Время ожидания воркера до завершения (таймаут)
-  max_time_to_wait: "60s"
+  max_time_to_wait: "120s"
   # Максимальная глубина просчёта (уровень)
   max_level: 3
 

@@ -15,6 +15,7 @@ import (
 type Config struct {
 	Server struct {
 		ListenAddr string `yaml:"listen_addr"`
+		PprofAddr  string `yaml:"pprof_addr"`
 		StaticDir  string `yaml:"static_dir"`
 	} `yaml:"server"`
 
@@ -81,11 +82,12 @@ var (
 // (на случай, если YAML отсутствует или пуст).
 func defaulAppConfig() Config {
 	var c Config
-	c.Server.ListenAddr = ":8090"
+	c.Server.ListenAddr = "8080"
+	c.Server.PprofAddr = "8081"
 	c.Server.StaticDir = "./static"
 	c.Engine.MaxWorkers = 100
-	c.Engine.MaxConsumerQueueSize = 10000000
-	c.Engine.MaxProducerQueueSize = 10000000
+	c.Engine.MaxConsumerQueueSize = 1000000
+	c.Engine.MaxProducerQueueSize = 1000000
 	c.Engine.MaxTimeToWait = "60s"
 	c.Engine.MaxLevel = 3
 	c.Playstore.Capacity = 10000000
@@ -159,6 +161,9 @@ func LoadConfig(path string) error {
 func validateAppConfig(c *Config) error {
 	if c.Server.ListenAddr == "" {
 		return fmt.Errorf("server.listen_addr is empty")
+	}
+	if c.Server.PprofAddr == "" {
+		return fmt.Errorf("server.pprof_addr is empty")
 	}
 	if c.Engine.MaxWorkers <= 0 {
 		return fmt.Errorf("engine.max_workers must be > 0")
