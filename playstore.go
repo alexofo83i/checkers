@@ -113,12 +113,15 @@ type PlayStore struct {
 	cache *lruCache
 }
 
-const playStoreCapacity = 10000000 // max entries kept in memory
+// playStoreCapacity берётся изAppConfig.Playstore.Capacity (см. config.yaml).
+func playStoreCapacity() int {
+	return AppConfig.Playstore.Capacity
+}
 
 var playStore = new(PlayStore).init()
 
 func (playstore *PlayStore) init() *PlayStore {
-	playstore.cache = newLRU(playStoreCapacity)
+	playstore.cache = newLRU(playStoreCapacity())
 	return playstore
 }
 

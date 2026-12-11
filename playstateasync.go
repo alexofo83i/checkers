@@ -8,14 +8,18 @@ import (
 	"golang.org/x/exp/maps"
 )
 
+// Параметры движка берутся изAppConfig.Engine (см. config.yaml).
+// MAX_FINAL_QUEUE_SIZE вычисляется от числа воркеров.
+
 const (
-	MAX_WORKERS             = 100
-	MAX_CONSUMER_QUEUE_SIZE = 10000000
-	MAX_PRODUCER_QUEUE_SIZE = 10000000
-	MAX_FINAL_QUEUE_SIZE    = MAX_WORKERS + 1
-	MAX_TIME_TO_WAIT        = 1 * 60 * time.Second
-	MAX_LEVEL               = 3
+	// MAX_FINAL_QUEUE_SIZE — производная величина, не настраивается отдельно.
+	// Оставляем как функцию, чтобы не зависеть от порядка инициализации.
+	_ = iota // placeholder, чтобы блок const не был пустым
 )
+
+func maxFinalQueueSize() int {
+	return AppConfig.Engine.MaxWorkers + 1
+}
 
 type WorkItem struct {
 	workPlayState *PlayState
@@ -28,7 +32,7 @@ func sendProducedPlayStates(deepLevel int, nextStates []*PlayState, chanWorkItem
 			workPlayState: nextStates[i],
 			deepLevel:     deepLevel + 1,
 		}
-		if deepLevel > MAX_LEVEL {
+		if deepLevel > AppConfig.Engine.MaxLevel {
 			chanWorkItemsConsumerQueue <- &workItemNextLevel
 		} else {
 			chanWorkItemsProducerQueue <- &workItemNextLevel
@@ -37,24 +41,26 @@ func sendProducedPlayStates(deepLevel int, nextStates []*PlayState, chanWorkItem
 }
 
 func getNextLevelStep(playStateInit *PlayState) *PlayState {
+	maxWorkers := AppConfig.Engine.MaxWorkers
 
-	chanWorkItemsProducerQueue := make(chan *WorkItem, MAX_PRODUCER_QUEUE_SIZE)
-	chanWorkItemsConsumerQueue := make(chan *WorkItem, MAX_CONSUMER_QUEUE_SIZE)
-	chanFinalPlayStatesQueue := make(chan *PlayState, MAX_FINAL_QUEUE_SIZE)
+	chanWorkItemsProducerQueue := make(chan *WorkItem, AppConfig.Engine.MaxProducerQueueSize)
+	chanWorkItemsConsumerQueue := make(chan *WorkItem, AppConfig.Engine.MaxConsumerQueueSize)
+	chanFinalPlayStatesQueue := make(chan *PlayState, maxFinalQueueSize())
 	var wgFinish sync.WaitGroup
 	var wgStart sync.WaitGroup
 
 	sizeMaxProducerQueue := len(chanWorkItemsProducerQueue)
 	sizeMaxConsumerQueue := len(chanWorkItemsConsumerQueue)
 	var sizeCurrProducerQueue, sizeCurrConsumerQueue int
-	wgStart.Add(MAX_WORKERS)
-	for i := 1; i <= MAX_WORKERS; i++ {
+	wgStart.Add(maxWorkers)
+	for i := 1; i <= maxWorkers; i++ {
 		wgFinish.Add(1)
 		go func() {
 			wgStart.Wait()
 			var costBest int = 0
 			var playStateBest *PlayState
-			timerProducers := time.NewTimer(MAX_TIME_TO_WAIT)
+			timerProducers := time.NewTimer(AppConfig.MaxTimeToWaitDuration())
+			defer timerProducers.Stop()
 
 			// Целевой игрок – тот, чей ход наступает после хода текущего (playStateInit.whodo)
 			targetWhodo := convertWhoDo2WhoDoNext(playStateInit.whodo)

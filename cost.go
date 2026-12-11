@@ -5,20 +5,22 @@ import "log"
 const (
 	black byte = 'b'
 	white byte = 'w'
-
-	WEIGHT_MATERIAL      = 100
-	WEIGHT_POTENTIAL     = 5
-	WEIGHT_THREAT        = 15
-	WEIGHT_DEFENSE       = 20
-	WEIGHT_ATTACK        = 12
-	WEIGHT_VULNERABILITY = -30
-	WEIGHT_CENTER        = 3
-	WEIGHT_MOBILITY      = 2
-	WEIGHT_EDGE          = -2
-	WEIGHT_BACK_ROW      = 4
-	WEIGHT_EXCHANGE      = 25
-	WEIGHT_PIN           = 15
 )
+
+// Веса эвристики берутся изAppConfig.Cost (см. config.yaml).
+// Ниже — короткие аксессоры, чтобы не загромождать формулы.
+func weightMaterial() int      { return AppConfig.Cost.WeightMaterial }
+func weightPotential() int     { return AppConfig.Cost.WeightPotential }
+func weightThreat() int        { return AppConfig.Cost.WeightThreat }
+func weightDefense() int       { return AppConfig.Cost.WeightDefense }
+func weightAttack() int        { return AppConfig.Cost.WeightAttack }
+func weightVulnerability() int { return AppConfig.Cost.WeightVulnerability }
+func weightCenter() int        { return AppConfig.Cost.WeightCenter }
+func weightMobility() int      { return AppConfig.Cost.WeightMobility }
+func weightEdge() int          { return AppConfig.Cost.WeightEdge }
+func weightBackRow() int       { return AppConfig.Cost.WeightBackRow }
+func weightExchange() int      { return AppConfig.Cost.WeightExchange }
+func weightPin() int           { return AppConfig.Cost.WeightPin }
 
 func (playState *PlayState) Cost() int {
 	if playState.cost != 0 {
@@ -42,29 +44,29 @@ func (playState *PlayState) Cost() int {
 
 	var cost int
 	if playState.whodo == black {
-		cost = WEIGHT_MATERIAL*materialDiff +
-			WEIGHT_POTENTIAL*(12-playState.cntW) +
-			WEIGHT_THREAT*threats.black +
-			WEIGHT_VULNERABILITY*vulnerabilities.black +
-			WEIGHT_DEFENSE*defense.black +
-			WEIGHT_ATTACK*attackPotential.black +
-			WEIGHT_CENTER*centerDiff +
-			WEIGHT_MOBILITY*mobilityDiff +
-			WEIGHT_EDGE*edgePenalty +
-			WEIGHT_BACK_ROW*backRowBonus +
-			WEIGHT_PIN*pinnedPenalty.black
+		cost = weightMaterial()*materialDiff +
+			weightPotential()*(12-playState.cntW) +
+			weightThreat()*threats.black +
+			weightVulnerability()*vulnerabilities.black +
+			weightDefense()*defense.black +
+			weightAttack()*attackPotential.black +
+			weightCenter()*centerDiff +
+			weightMobility()*mobilityDiff +
+			weightEdge()*edgePenalty +
+			weightBackRow()*backRowBonus +
+			weightPin()*pinnedPenalty.black
 	} else {
-		cost = WEIGHT_MATERIAL*(-materialDiff) +
-			WEIGHT_POTENTIAL*(12-playState.cntB) +
-			WEIGHT_THREAT*threats.white +
-			WEIGHT_VULNERABILITY*vulnerabilities.white +
-			WEIGHT_DEFENSE*defense.white +
-			WEIGHT_ATTACK*attackPotential.white +
-			WEIGHT_CENTER*(-centerDiff) +
-			WEIGHT_MOBILITY*(-mobilityDiff) +
-			WEIGHT_EDGE*(-edgePenalty) +
-			WEIGHT_BACK_ROW*(-backRowBonus) +
-			WEIGHT_PIN*pinnedPenalty.white
+		cost = weightMaterial()*(-materialDiff) +
+			weightPotential()*(12-playState.cntB) +
+			weightThreat()*threats.white +
+			weightVulnerability()*vulnerabilities.white +
+			weightDefense()*defense.white +
+			weightAttack()*attackPotential.white +
+			weightCenter()*(-centerDiff) +
+			weightMobility()*(-mobilityDiff) +
+			weightEdge()*(-edgePenalty) +
+			weightBackRow()*(-backRowBonus) +
+			weightPin()*pinnedPenalty.white
 	}
 
 	playState.cost = cost

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,35 +12,20 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Параметры подключения. Переопределяются при необходимости до InitDB().
+// Параметры подключения и пула берутся изAppConfig.Postgres (см. config.yaml).
+// Ниже — только производные/переменные состояния; сами настройки в YAML.
 // ─────────────────────────────────────────────────────────────────────────────
-var (
-	// Подключение
-	dbHost     = "localhost"
-	dbPort     = 5432
-	dbUser     = "postgres"
-	dbPassword = "postgres"
-	dbName     = "postgres"
-	dbSSLMode  = "disable"       // disable | require | verify-full | ...
-	dbTimeout  = 5 * time.Second // таймаут на подключение/запросы в пуле
-
-	// Настройки пула
-	dbPoolMaxConns          int32 = 100 + 10
-	dbPoolMinConns          int32 = 0 + 10
-	dbPoolMaxConnLifetime         = time.Hour
-	dbPoolMaxConnIdleTime         = 30 * time.Minute
-	dbPoolHealthCheckPeriod       = time.Minute
-)
 
 // Глобальный пул, используется getStatesByParent / putStatesByParent.
 var pool *pgxpool.Pool
 
-// Возвращает DSN (connection string) из текущих параметров.
+// Возвращает DSN (connection string) из текущей конфигурации.
 func buildDSN() string {
+	pg := AppConfig.Postgres
 	return fmt.Sprintf(
 		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
-		dbHost, dbPort, dbUser, dbPassword, dbName, dbSSLMode,
-		int(dbTimeout.Seconds()),
+		pg.Host, pg.Port, pg.User, pg.Password, pg.DBName, pg.SSLMode,
+		int(AppConfig.PostgresTimeout().Seconds()),
 	)
 }
 
@@ -49,7 +33,6 @@ func buildDSN() string {
 // Должна быть вызвана один раз при старте приложения.
 // Повторный вызов при уже инициализированном пуле — no-op.
 func InitDB() error {
-
 	log.Printf("postgres: pool is getting to be initialized ")
 
 	if pool != nil {
@@ -62,16 +45,16 @@ func InitDB() error {
 		return fmt.Errorf("postgres: parse config: %w", err)
 	}
 
-	if dbPoolMaxConns > 0 {
-		cfg.MaxConns = dbPoolMaxConns
+	if AppConfig.Postgres.Pool.MaxConns > 0 {
+		cfg.MaxConns = AppConfig.Postgres.Pool.MaxConns
 	}
-	cfg.MinConns = dbPoolMinConns
-	cfg.MaxConnLifetime = dbPoolMaxConnLifetime
-	cfg.MaxConnIdleTime = dbPoolMaxConnIdleTime
-	cfg.HealthCheckPeriod = dbPoolHealthCheckPeriod
-	cfg.ConnConfig.ConnectTimeout = dbTimeout
+	cfg.MinConns = AppConfig.Postgres.Pool.MinConns
+	cfg.MaxConnLifetime = AppConfig.PostgresMaxConnLifetime()
+	cfg.MaxConnIdleTime = AppConfig.PostgresMaxConnIdleTime()
+	cfg.HealthCheckPeriod = AppConfig.PostgresHealthCheckPeriod()
+	cfg.ConnConfig.ConnectTimeout = AppConfig.PostgresTimeout()
 
-	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), AppConfig.PostgresTimeout())
 	defer cancel()
 
 	p, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -87,7 +70,7 @@ func InitDB() error {
 
 	pool = p
 	log.Printf("postgres: pool initialized (host=%s port=%d db=%s maxConns=%d)",
-		dbHost, dbPort, dbName, cfg.MaxConns)
+		AppConfig.Postgres.Host, AppConfig.Postgres.Port, AppConfig.Postgres.DBName, cfg.MaxConns)
 	return nil
 }
 

@@ -1,0 +1,62 @@
+# config.yaml
+# Общий конфигурационный файл приложения.
+# Все значения загружаются в глобальную структуру Config (см. config.go).
+# Длительности задаются строками в формате Go time.ParseDuration: "5s", "1h", "30m".
+
+server:
+  # Адрес и порт HTTP-сервера
+  listen_addr: ":8080"
+  # Каталог со статикой (отдаётся по /static/)
+  static_dir: "./static"
+
+engine:
+  # Количество рабочих горутин (воркеров) движка
+  max_workers: 100
+  # Максимальный размер очереди потребителей (буферизованный канал)
+  max_consumer_queue_size: 10000000
+  # Максимальный размер очереди производителей (буферизованный канал)
+  max_producer_queue_size: 10000000
+  # Время ожидания воркера до завершения (таймаут)
+  max_time_to_wait: "60s"
+  # Максимальная глубина просчёта (уровень)
+  max_level: 3
+
+playstore:
+  # Максимальное число записей в LRU-кэше (playStore)
+  capacity: 10000000
+
+postgres:
+  host: "localhost"
+  port: 5432
+  user: "postgres"
+  password: "postgres"
+  dbname: "postgres"
+  # disable | require | verify-full | ...
+  sslmode: "disable"
+  # Таймаут на подключение/запросы
+  timeout: "5s"
+  pool:
+    max_conns: 110
+    min_conns: 10
+    max_conn_lifetime: "1h"
+    max_conn_idle_time: "30m"
+    health_check_period: "1m"
+
+cost:
+  weight_material: 100
+  weight_potential: 5
+  weight_threat: 15
+  weight_defense: 20
+  weight_attack: 12
+  weight_vulnerability: -30
+  weight_center: 3
+  weight_mobility: 2
+  weight_edge: -2
+  weight_back_row: 4
+  weight_exchange: 25
+  weight_pin: 15
+
+templates:
+  # Имена файлов шаблонов (лежат в ./static/templates/)
+  table_html: "table.html"
+  table_tmpl: "table.tmpl"
