@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -208,6 +209,11 @@ func validateAppConfig(c *Config) error {
 
 func (c Config) MaxTimeToWaitDuration() time.Duration {
 	d, _ := time.ParseDuration(c.Engine.MaxTimeToWait)
+	return d
+}
+
+func (c Config) MaxTimeToWaitInt() int {
+	d, _ := strconv.Atoi(c.Engine.MaxTimeToWait)
 	return d
 }
 

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt" // [+] для fmt.Fprintf в прогресс-логе
 	"log"
+	"os" // [+] для os.Stdout
 	"sync"
+	"sync/atomic" // [+] для atomic.LoadInt32/StoreInt32
 	"time"
 
 	"golang.org/x/exp/maps"
@@ -40,6 +43,44 @@ func sendProducedPlayStates(deepLevel int, nextStates []*PlayState, chanWorkItem
 	}
 }
 
+// logProgress раз в секунду перезаписывает последнюю строку в stdout,
+// показывая текущий уровень и оставшееся время до deadline.
+// Останавливается при закрытии stopCh.
+//
+// Текущий уровень берётся из атомарного счётчика (см. ниже), чтобы
+// показывать реальный прогресс, а не статичный AppConfig.Engine.MaxLevel.
+func logProgress(deadline time.Time, currentLevel *int32, stopCh <-chan struct{}) {
+	const lineWidth = 80 // ширина для затирания хвоста
+
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+
+	render := func() {
+		remaining := time.Until(deadline)
+		if remaining < 0 {
+			remaining = 0
+		}
+		lvl := atomic.LoadInt32(currentLevel)
+		line := fmt.Sprintf("level=%d, time remaining %s", lvl, remaining.Round(time.Millisecond))
+		// \r — в начало строки, пробелы — затереть возможный хвост от прошлой (более длинной) строки.
+		fmt.Fprintf(os.Stdout, "\r%-*s", lineWidth, line)
+	}
+
+	// Первый рендер сразу, чтобы не ждать секунду.
+	render()
+
+	for {
+		select {
+		case <-stopCh:
+			// Затираем строку прогресса, чтобы не мешала последующим логам.
+			fmt.Fprintf(os.Stdout, "\r%-*s\r", lineWidth, "")
+			return
+		case <-ticker.C:
+			render()
+		}
+	}
+}
+
 func getNextLevelStep(playStateInit *PlayState) *PlayState {
 	maxWorkers := AppConfig.Engine.MaxWorkers
 
@@ -49,9 +90,20 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 	var wgFinish sync.WaitGroup
 	var wgStart sync.WaitGroup
 
-	sizeMaxProducerQueue := len(chanWorkItemsProducerQueue)
-	sizeMaxConsumerQueue := len(chanWorkItemsConsumerQueue)
-	var sizeCurrProducerQueue, sizeCurrConsumerQueue int
+	// [+] общий дедлайн
+	deadline := time.Now().Add(AppConfig.MaxTimeToWaitDuration())
+
+	// [+] атомарный счётчик текущего уровня
+	var currentLevel int32 = 1
+
+	// [+] один общий логгер на движок
+	stopLog := make(chan struct{})
+	go logProgress(deadline, &currentLevel, stopLog)
+	defer close(stopLog)
+
+	// sizeMaxProducerQueue := len(chanWorkItemsProducerQueue)
+	// sizeMaxConsumerQueue := len(chanWorkItemsConsumerQueue)
+	// var sizeCurrProducerQueue, sizeCurrConsumerQueue int
 	wgStart.Add(maxWorkers)
 	for i := 1; i <= maxWorkers; i++ {
 		wgFinish.Add(1)
@@ -59,7 +111,8 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 			wgStart.Wait()
 			var costBest int = 0
 			var playStateBest *PlayState
-			timerProducers := time.NewTimer(AppConfig.MaxTimeToWaitDuration())
+			//timerProducers := time.NewTimer(AppConfig.MaxTimeToWaitDuration())
+			timerProducers := time.NewTimer(time.Until(deadline))
 
 			defer timerProducers.Stop()
 
@@ -69,10 +122,15 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 			for {
 				select {
 				case workItem := <-chanWorkItemsProducerQueue:
-					sizeCurrProducerQueue = len(chanWorkItemsProducerQueue)
-					if sizeCurrProducerQueue > sizeMaxProducerQueue {
-						sizeMaxProducerQueue = sizeCurrProducerQueue
+					// [+] обновляем текущий уровень для прогресс-лога
+					if int32(workItem.deepLevel) > atomic.LoadInt32(&currentLevel) {
+						atomic.StoreInt32(&currentLevel, int32(workItem.deepLevel))
 					}
+
+					// sizeCurrProducerQueue = len(chanWorkItemsProducerQueue)
+					// if sizeCurrProducerQueue > sizeMaxProducerQueue {
+					// 	sizeMaxProducerQueue = sizeCurrProducerQueue
+					// }
 					playStateFromQueue := workItem.workPlayState
 					checkers := playStateFromQueue.getCheckersWhoDo(convertWhoDo2WhoDoNext(playStateFromQueue.whodo))
 					allPossiblePlayStates := make([]*PlayState, 0, 16)
@@ -88,10 +146,10 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 					sendProducedPlayStates(workItem.deepLevel, playStateFromQueue.nextStates, chanWorkItemsConsumerQueue, chanWorkItemsProducerQueue)
 
 				case workItem := <-chanWorkItemsConsumerQueue:
-					sizeCurrConsumerQueue = len(chanWorkItemsConsumerQueue)
-					if sizeCurrConsumerQueue > sizeMaxConsumerQueue {
-						sizeMaxConsumerQueue = sizeCurrConsumerQueue
-					}
+					// sizeCurrConsumerQueue = len(chanWorkItemsConsumerQueue)
+					// if sizeCurrConsumerQueue > sizeMaxConsumerQueue {
+					// 	sizeMaxConsumerQueue = sizeCurrConsumerQueue
+					// }
 					// Рассматриваем только состояния после хода текущего игрока (ход перешёл к противнику)
 					if workItem.workPlayState.whodo == targetWhodo {
 						cost := workItem.workPlayState.Cost()
@@ -114,6 +172,7 @@ func getNextLevelStep(playStateInit *PlayState) *PlayState {
 	}
 
 	wgStart.Wait()
+
 	chanWorkItemsProducerQueue <- &WorkItem{
 		workPlayState: playStateInit,
 		deepLevel:     1,
